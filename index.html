@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101216">
+<title>Buscador MusicXML</title>
+<style>
+:root{--fondo:#101216;--panel:#161a20;--linea:#2b323d;--texto:#eef1f5;--suave:#aab4c2;--verde:#4ad295;--rojo:#ff9a8d}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--texto);font:18px/1.45 system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button,.boton{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border:1px solid var(--linea);border-radius:10px;background:#1e242d;color:var(--texto);text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6}
+.principal{background:var(--verde);border-color:var(--verde);color:#07130d;font-weight:700}
+:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:var(--fondo);border-bottom:1px solid var(--linea);padding:10px 12px}
+.fila{display:flex;align-items:center;gap:10px}
+h1{font-size:20px;margin:0;flex:1}
+form{display:flex;gap:8px;margin-top:10px}
+input[type=search]{flex:1;min-width:0;height:50px;padding:0 14px;border:1px solid var(--linea);border-radius:10px;background:var(--panel)}
+.cuerpo{display:flex}
+aside{position:fixed;z-index:4;inset:0 auto 0 0;width:min(310px,86vw);background:var(--panel);border-right:1px solid var(--linea);padding:16px;overflow:auto;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
+.abierta aside{transform:none;visibility:visible}
+#velo{display:none;position:fixed;inset:0;z-index:3;background:#000a}
+.abierta #velo{display:block}
+aside h2{font-size:18px;margin:20px 0 6px}
+aside label{display:flex;align-items:center;gap:12px;min-height:48px}
+aside input{width:24px;height:24px;accent-color:var(--verde)}
+.cuenta{margin-left:auto;color:var(--suave)}
+.fuente{padding:8px 0;border-top:1px solid var(--linea);font-size:16px}
+.fuente p,.suave{margin:0;color:var(--suave);font-size:16px}
+.mal{color:var(--rojo)}
+a{color:var(--verde)}
+main{flex:1;min-width:0;padding:14px 12px 40px;max-width:900px;margin:0 auto}
+#estado{margin:0 0 12px}
+article{background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:14px;margin-bottom:12px}
+article h3{margin:0 0 4px;font-size:19px;overflow-wrap:anywhere}
+.etiqueta{font-size:14px;font-weight:700;border:1px solid currentColor;border-radius:6px;padding:1px 7px;margin-right:8px;color:var(--verde)}
+.etiqueta.FICHA,.etiqueta.REPO{color:#8fc1ff}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acciones>*{flex:1 1 130px}
+.previa{margin-top:12px;padding-top:10px;border-top:1px solid var(--linea);font-size:16px;overflow-wrap:anywhere}
+.previa b{display:block;color:var(--suave);font-weight:400}
+.previa p{margin:0 0 8px}
+footer{margin-top:24px;padding-top:12px;border-top:1px solid var(--linea);font-size:15px;color:var(--suave)}
+footer strong{font-size:18px;color:var(--texto)}footer strong i{font-style:normal;color:var(--verde)}
+@media(min-width:900px){
+ aside{position:sticky;top:0;height:100vh;transform:none;visibility:visible;z-index:1}
+ .abierta aside{display:none}.abierta #velo{display:none}
+}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="fila">
+    <button id="menu" aria-label="Abrir o cerrar filtros" aria-controls="lateral">Filtros</button>
+    <h1>Buscador MusicXML</h1>
+    <!-- Sello de cera con nota cromada, dibujado por código -->
+    <svg id="sello" xmlns="http://www.w3.org/2000/svg" width="46" height="46" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><radialGradient id="cera" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e2443c"/><stop offset=".55" stop-color="#a81a1c"/><stop offset="1" stop-color="#5e0a10"/></radialGradient>
+      <linearGradient id="cromo" x2=".4" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#9aa6b2"/><stop offset=".55" stop-color="#4c5661"/><stop offset="1" stop-color="#f2f6fa"/></linearGradient></defs>
+      <path fill="url(#cera)" d="M50 3c10-2 17 6 26 9s17 9 18 20 5 15 2 25-9 15-15 23-15 14-26 14-20 5-30-1S9 81 6 70 1 53 5 42s6-20 16-27S40 5 50 3z"/>
+      <circle cx="50" cy="50" r="33" fill="#8d1417" stroke="#4d070c" stroke-width="3"/><path d="M22 66a33 33 0 0 0 56 0" fill="none" stroke="#ef6a5e" stroke-width="2.5"/>
+      <path fill="url(#cromo)" stroke="#3a0508" stroke-width="1.5" d="M42 29l28-6v36a9 7 0 1 1-6-6V37l-16 3.5v25a9 7 0 1 1-6-6z"/>
+    </svg>
+  </div>
+  <form id="buscar" role="search">
+    <input id="q" type="search" maxlength="120" placeholder="Obra o compositor" aria-label="Obra o compositor" autocomplete="off" required>
+    <button class="principal">Buscar</button>
+  </form>
+</header>
+<div id="velo"></div>
+<div class="cuerpo">
+  <aside id="lateral" aria-label="Filtros y fuentes">
+    <button id="cerrar">Cerrar</button>
+    <h2>Mostrar</h2>
+    <div id="filtros"></div>
+    <h2>Fuentes consultadas</h2>
+    <div id="fuentes"><p class="suave">Aparecen después de buscar.</p></div>
+    <footer>
+      <svg width="120" height="22" viewBox="0 0 120 22" fill="none" stroke="#4ad295" stroke-width="3" aria-hidden="true"><path d="M2 8q10-9 20 0t20 0 20 0 20 0 20 0 16 0"/><path opacity=".55" d="M2 17q10-9 20 0t20 0 20 0 20 0 20 0 16 0"/></svg><br>
+      <strong><i>Jan</i>Oceans</strong><br>JAT – Jorge Andrés Toledo<br>Cuenca, Ecuador · diciembre de 2026
+    </footer>
+  </aside>
+  <main>
+    <p id="estado" role="status">Escribe el nombre de una obra o un compositor. Los títulos suelen estar en su idioma original: prueba «moonlight» en lugar de «claro de luna».</p>
+    <button id="volver" hidden>Volver a la búsqueda</button>
+    <div id="lista"></div>
+    <button id="mas" hidden>Ver más</button>
+  </main>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const PAGINA = 40;
+const TIPOS = {MXL: ".MXL", MUSICXML: ".MUSICXML y .XML", FICHA: "Ficha", REPO: "Repositorio"};
+const activos = new Set(Object.keys(TIPOS));
+let busqueda = null, vista = [], limite = PAGINA, turno = 0;
+
+// Crea elementos con textContent: nada que venga de internet se interpreta como HTML.
+function el(etiqueta, props = {}, ...hijos) {
+  const e = Object.assign(document.createElement(etiqueta), props);
+  e.append(...hijos);
+  return e;
+}
+const enlace = (texto, href, clase = "") =>
+  el("a", {textContent: texto, href, className: clase, target: "_blank", rel: "noopener noreferrer"});
+
+async function pedir(ruta) {
+  let r;
+  try { r = await fetch(ruta); }
+  catch { throw new Error("El servidor está apagado. Abre Termux y escribe: bash start.sh"); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Error " + r.status);
+  return r;
+}
+
+// Barra lateral
+$("menu").onclick = () => document.body.classList.toggle("abierta");
+$("cerrar").onclick = $("menu").onclick;
+$("velo").onclick = $("menu").onclick;
+document.onkeydown = e => { if (e.key === "Escape") document.body.classList.remove("abierta"); };
+
+for (const [tipo, texto] of Object.entries(TIPOS)) {
+  const caja = el("input", {type: "checkbox", checked: true});
+  caja.onchange = () => { caja.checked ? activos.add(tipo) : activos.delete(tipo); limite = PAGINA; pintar(); };
+  $("filtros").append(el("label", {}, caja, texto, el("span", {className: "cuenta", id: "n" + tipo})));
+}
+
+function pintar() {
+  for (const t in TIPOS) $("n" + t).textContent = vista.length ? vista.filter(r => r.tipo === t).length : "";
+  const visibles = vista.filter(r => activos.has(r.tipo));
+  $("lista").replaceChildren(...visibles.slice(0, limite).map(tarjeta));
+  $("mas").hidden = visibles.length <= limite;
+  if (vista.length && !visibles.length)
+    $("lista").append(el("p", {className: "suave", textContent: "Los filtros ocultan todos los resultados. Toca Filtros para cambiarlos."}));
+}
+$("mas").onclick = () => { limite += PAGINA; pintar(); };
+
+function extension(r) { return r.ruta.slice(r.ruta.lastIndexOf(".")).toLowerCase(); }
+
+function tarjeta(r) {
+  const aviso = el("p", {className: "suave", role: "status"});
+  const acciones = el("div", {className: "acciones"});
+  const caja = el("article", {}, el("h3", {textContent: r.titulo}),
+    el("p", {className: "suave"}, el("span", {className: "etiqueta " + r.tipo, textContent:
+      r.url ? extension(r).toUpperCase() : r.tipo}), r.url ? r.fuente : r.ruta), acciones, aviso);
+  if (r.url) {
+    const bajar = el("button", {className: "principal", textContent: "Descargar"});
+    bajar.onclick = () => descargar(r, bajar, aviso);
+    const ver = el("button", {textContent: "Vista previa"});
+    const previa = el("div", {className: "previa", hidden: true},
+      el("p", {}, el("b", {textContent: "Se guardará como"}), r.titulo + extension(r)),
+      el("p", {}, el("b", {textContent: "Ruta en el repositorio"}), r.ruta),
+      el("p", {}, enlace("Ver en GitHub (origen y licencia)", r.pagina)));
+    ver.setAttribute("aria-expanded", "false");
+    ver.onclick = () => { previa.hidden = !previa.hidden; ver.setAttribute("aria-expanded", String(!previa.hidden)); };
+    acciones.append(bajar, ver);
+    caja.append(previa);
+  } else {
+    if (r.tipo === "REPO") {
+      const ver = el("button", {textContent: "Ver partituras"});
+      ver.onclick = () => abrirRepo(r, ver, aviso);
+      acciones.append(ver);
+    }
+    acciones.append(enlace("Abrir página", r.pagina, "boton"));
+  }
+  return caja;
+}
+
+async function descargar(r, boton, aviso) {
+  boton.disabled = true;
+  aviso.className = "suave";
+  aviso.textContent = "Descargando…";
+  try {
+    const resp = await pedir("/api/download?" + new URLSearchParams({url: r.url, name: r.titulo}));
+    const nombre = decodeURIComponent(resp.headers.get("X-Archivo"));
+    const datos = await resp.blob();
+    if (resp.headers.get("X-En-Descargas") === "1") {
+      aviso.textContent = "Guardado en Descargas: " + nombre;
+    } else {
+      // Termux no tiene permiso de almacenamiento: lo guarda el navegador.
+      const a = el("a", {href: URL.createObjectURL(datos), download: nombre});
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      aviso.textContent = "Entregado al navegador: " + nombre;
+    }
+  } catch (e) {
+    aviso.className = "mal";
+    aviso.textContent = "No se descargó: " + e.message;
+  }
+  boton.disabled = false;
+}
+
+async function abrirRepo(r, boton, aviso) {
+  const mio = turno;
+  boton.disabled = true;
+  aviso.className = "suave";
+  aviso.textContent = "Leyendo el repositorio…";
+  try {
+    const d = await (await pedir("/api/repo?" + new URLSearchParams({name: r.titulo}))).json();
+    if (mio !== turno) return;
+    if (!d.total) { aviso.textContent = "Este repositorio no tiene archivos MusicXML."; }
+    else {
+      vista = d.resultados; limite = PAGINA; pintar();
+      $("volver").hidden = false;
+      $("estado").textContent = `${r.titulo}: ${d.total} partituras` + (d.total > vista.length ? ` (se muestran ${vista.length}).` : ".");
+      scrollTo(0, 0);
+    }
+  } catch (e) { aviso.className = "mal"; aviso.textContent = e.message; }
+  boton.disabled = false;
+}
+
+function mostrarBusqueda() {
+  vista = busqueda.resultados; limite = PAGINA;
+  $("volver").hidden = true;
+  const archivos = vista.filter(r => r.url).length, fallas = busqueda.fuentes.filter(f => !f.ok).length;
+  $("estado").textContent = (vista.length
+    ? `${archivos} para descargar y ${vista.length - archivos} fichas o repositorios.`
+    : "No se encontró nada. Prueba con menos palabras o con el título original.")
+    + (fallas ? ` ${fallas} de ${busqueda.fuentes.length} fuentes no respondieron: toca Filtros para ver cuáles.` : "");
+  $("fuentes").replaceChildren(...busqueda.fuentes.map(f => {
+    const d = el("div", {className: "fuente"}, el("div", {className: "fila"}, f.nombre,
+      el("span", {className: "cuenta" + (f.ok ? "" : " mal"), textContent: f.ok ? f.total : "Falló"})));
+    if (f.aviso) d.append(el("p", {textContent: f.aviso}));
+    if (!f.ok) d.append(enlace("Buscar en el sitio", f.web));
+    return d;
+  }));
+  pintar();
+}
+$("volver").onclick = mostrarBusqueda;
+
+$("buscar").onsubmit = async e => {
+  e.preventDefault();
+  const q = $("q").value.trim(), mio = ++turno;
+  if (!q) return;
+  $("q").blur();
+  document.body.classList.remove("abierta");
+  vista = []; pintar();
+  $("volver").hidden = true;
+  $("estado").textContent = "Buscando… la primera vez tarda más porque prepara el índice.";
+  try {
+    const d = await (await pedir("/api/search?" + new URLSearchParams({q}))).json();
+    if (mio !== turno) return;   // ya se lanzó otra búsqueda
+    busqueda = d; mostrarBusqueda();
+  } catch (err) { if (mio === turno) $("estado").textContent = err.message; }
+};
+
+// El ícono de la pestaña es el mismo sello.
+document.head.append(el("link", {rel: "icon", href: "data:image/svg+xml," + encodeURIComponent($("sello").outerHTML)}));
+</script>
+</body>
+</html>
